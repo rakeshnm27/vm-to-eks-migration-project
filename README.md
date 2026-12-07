@@ -13,7 +13,7 @@ The intended flow is:
 1. Build the application container image from `app/Dockerfile`.
 2. Publish the image to the Amazon ECR repository provisioned by Terraform.
 3. Provision the AWS network and EKS resources using the Terraform configuration in `terraform/`.
-4. Configure access to the EKS cluster and install or configure the AWS Load Balancer Controller.
+4. Configure cluster access and install or configure the AWS Load Balancer Controller.
 5. Apply the Kubernetes namespace, Deployment, Service, and Ingress manifests.
 6. Route HTTP traffic through an internet-facing Application Load Balancer to the application Pods.
 
@@ -89,7 +89,7 @@ The Terraform network configuration creates two Availability Zone subnet sets fr
 - **AWS:** Amazon VPC, public/private subnets, Internet Gateway, NAT Gateway, route tables, security groups, IAM, Amazon EKS, managed node groups, EKS add-ons, Amazon ECR and AWS Load Balancer Controller.
 - **Infrastructure as Code:** Terraform with the HashiCorp AWS provider.
 - **Containers:** Docker and a Python 3.12 slim base image.
-- **Orchestration:** Kubernetes Deployments, Services, Namespaces, Ingress, RBAC and pod security contexts.
+- **Orchestration:** Kubernetes Deployments, Services, Namespaces, Ingress, ServiceAccounts, RBAC and pod security contexts.
 - **Traffic management:** Kubernetes Ingress with AWS Application Load Balancer integration.
 
 ## Application
@@ -113,7 +113,8 @@ The Kubernetes manifests define:
 - **Resources:** CPU and memory requests and limits.
 - **Service:** ClusterIP service on port `80`, forwarding to container port `5000`.
 - **Ingress:** internet-facing ALB configuration using IP targets and `/health` as the load-balancer health-check path.
-- **RBAC:** Role and RoleBinding manifests are included under `k8s/rbac/`.
+- **Load balancer controller identity:** a `kube-system` ServiceAccount manifest and Helm values file are included.
+- **Jenkins deployer RBAC:** a namespace-scoped Role and RoleBinding allow the `jenkins-deployers` group to manage selected application resources and inspect Pods, logs and events.
 
 The manifests are configuration artifacts; they are not proof of a currently running cluster or workload.
 
@@ -134,7 +135,7 @@ Terraform configuration is in `terraform/`.
 | `node_groups.tf` | EKS managed node group |
 | `addons.tf` | EKS add-ons and Pod Identity associations |
 | `ecr.tf` | ECR repository, image scanning, immutability and lifecycle policy |
-| `access.tf` | Additional cluster access configuration |
+| `access.tf` | Looks up the `jenkins-eks-deployer` IAM user and creates an EKS access entry that maps it to the `jenkins-deployers` Kubernetes group |
 | `outputs.tf` | VPC, cluster, node-group, IAM and ECR outputs |
 | `policies/iam_policy.json` | IAM policy document used by the load balancer controller policy |
 
@@ -157,6 +158,12 @@ The current variable defaults include:
 
 The committed `.terraform.lock.hcl` records the selected provider dependency checksums. The AWS provider constraint in `versions.tf` is `~> 6.72`.
 
+### Access prerequisites
+
+The Terraform access configuration expects an IAM user named `jenkins-eks-deployer` to already exist in the target AWS account; it references that user through a Terraform data source rather than creating it. The EKS access entry maps the user to the Kubernetes group `jenkins-deployers`. The included RoleBinding associates that group with the namespace-scoped `jenkins-deployer` Role in namespace `app`.
+
+Confirm that this principal exists and that your Terraform execution identity can read it and create the EKS access entry. Review the permissions and intended deployment identity before using this setup in a real environment.
+
 ## Configuration placeholders to replace
 
 Before using the manifests or Helm values against a real environment, update these repository placeholders with values from the provisioned infrastructure:
@@ -178,6 +185,7 @@ For a deployment exercise, the operator will need:
 - Docker.
 - `kubectl`.
 - Helm, for the AWS Load Balancer Controller Helm configuration.
+- The pre-existing IAM user `jenkins-eks-deployer` expected by `terraform/access.tf`.
 - Network access and appropriately scoped AWS credentials.
 
 Check the AWS account, region, permissions and expected costs before provisioning.
@@ -188,14 +196,15 @@ This is a documented sequence for using the repository; it has not been executed
 
 1. Review the Terraform files, variable values, IAM permissions and network exposure.
 2. Configure AWS credentials and provide the required endpoint CIDR input.
-3. Initialize and review the Terraform configuration.
-4. Review the proposed plan and expected AWS charges before applying it.
-5. Build and push the application image to the Terraform-created ECR repository.
-6. Retrieve the Terraform outputs and update the Kubernetes image and Helm VPC placeholders.
-7. Configure cluster access and install/configure the AWS Load Balancer Controller with the included service-account and Helm values.
-8. Apply the namespace, Deployment, Service and Ingress manifests.
-9. Verify Pod readiness, the `/health` endpoint, Service endpoints and ALB target health.
-10. When finished, remove resources that are no longer required and verify that billable resources have been deleted.
+3. Confirm the expected Jenkins deployer IAM user exists.
+4. Initialize and review the Terraform configuration.
+5. Review the proposed plan and expected AWS charges before applying it.
+6. Build and push the application image to the Terraform-created ECR repository.
+7. Retrieve the Terraform outputs and update the Kubernetes image and Helm VPC placeholders.
+8. Configure cluster access and install/configure the AWS Load Balancer Controller with the included service-account and Helm values.
+9. Apply the namespace, Deployment, Service and Ingress manifests.
+10. Verify Pod readiness, the `/health` endpoint, Service endpoints and ALB target health.
+11. When finished, remove resources that are no longer required and verify that billable resources have been deleted.
 
 Example local commands (review the configuration and costs before running any provisioning command):
 
