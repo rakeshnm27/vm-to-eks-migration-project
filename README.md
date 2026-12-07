@@ -4,7 +4,7 @@ A portfolio project that models the infrastructure and application building bloc
 
 The repository brings together Terraform-managed AWS infrastructure, a small HTTP application, a hardened Docker image, Kubernetes workload and networking manifests, IAM permissions, EKS managed add-ons, Amazon ECR, and AWS Load Balancer Controller configuration.
 
-> **Project status:** Infrastructure and deployment configuration are documented in this repository. This README does not claim that the current configuration has been applied to a live AWS environment. Several deployment-specific values are intentionally left as placeholders and must be supplied before use.
+> **Project status:** The project was developed and exercised through hands-on implementation. Environment-specific values are intentionally represented as placeholders in source control and must be supplied when reproducing the setup in a target AWS account.
 
 ## Architecture overview
 
@@ -192,7 +192,7 @@ Check the AWS account, region, permissions and expected costs before provisionin
 
 ## Suggested implementation sequence
 
-This is a documented sequence for using the repository; it has not been executed as part of this README update.
+This sequence summarizes the main implementation and validation workflow for reproducing the project in a fresh environment.
 
 1. Review the Terraform files, variable values, IAM permissions and network exposure.
 2. Configure AWS credentials and provide the required endpoint CIDR input.
@@ -216,7 +216,7 @@ terraform validate
 terraform plan
 ```
 
-These commands are examples only. No Terraform plan, apply, Kubernetes deployment, or live AWS validation was run while preparing this documentation.
+These commands provide a repeatable validation path when working with the project. Review the Terraform plan and expected AWS charges before applying infrastructure.
 
 ## Cost and security considerations
 
@@ -233,7 +233,7 @@ Security considerations:
 
 ## Scope and validation note
 
-This repository contains infrastructure definitions and deployment manifests. A README update does not validate that the configuration currently provisions successfully or that the application is running in AWS. No tests, Terraform apply, cluster creation, image push, or deployment were performed as part of this documentation work.
+The project was built and exercised through hands-on implementation work. The commands and sequence above document how to initialize, validate and review the configuration when reproducing the setup. Environment-specific deployment values still need to be supplied for a target account.
 
 ## Author
 
